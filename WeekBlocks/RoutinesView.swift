@@ -12,10 +12,10 @@ struct RoutineRow: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(routine.displayColor.opacity(0.18))
+                    .fill(Color(nsColor: .controlBackgroundColor))
                     .frame(width: 32, height: 32)
                 Image(systemName: routine.iconName)
-                    .foregroundStyle(routine.displayColor)
+                    .foregroundStyle(.secondary)
                     .font(.system(size: 14))
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -42,27 +42,11 @@ struct RoutineRow: View {
                     Image(systemName: "pencil")
                 }
                 .buttonStyle(.borderless)
-
-                if routine.kind == .fixed {
-                    // 협상 불가 고정 루틴은 실수 삭제 방지를 위해 목록에선 잠금.
-                    // 삭제는 편집(연필) → 삭제 버튼에서 확인 후 가능.
-                    Button { onEdit() } label: {
-                        Image(systemName: "lock.fill").font(.system(size: 12))
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.secondary)
-                    .help("협상 불가 고정 루틴 — 편집에서 삭제할 수 있습니다")
-                } else {
-                    Button(role: .destructive) { onDelete() } label: {
-                        Image(systemName: "trash")
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.red)
+                Button(role: .destructive) { onDelete() } label: {
+                    Image(systemName: "trash")
                 }
-            } else if routine.kind == .fixed {
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary.opacity(0.45))
+                .buttonStyle(.borderless)
+                .foregroundStyle(.red)
             }
         }
         .padding(.horizontal, 14)
@@ -73,76 +57,6 @@ struct RoutineRow: View {
         .onHover { hovering = $0 }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { onEdit() }
-    }
-}
-
-/// "고정 루틴 · 협상 불가" 섹션용 블록 카드. 고정·쿼터 두 종류 모두 표시.
-struct RoutineBlock: View {
-    let routine: Routine
-    let onEdit: () -> Void
-    let onDelete: () -> Void
-
-    @State private var hovering = false
-
-    var body: some View {
-        let color = routine.displayColor
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Image(systemName: routine.iconName)
-                    .font(.system(size: 12))
-                    .foregroundStyle(color)
-                    .frame(width: 16)
-                Text(routine.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if hovering {
-                    Button { onEdit() } label: {
-                        Image(systemName: "pencil").font(.system(size: 11))
-                    }
-                    .buttonStyle(.plain)
-                    if routine.kind == .fixed {
-                        // 협상 불가 고정 루틴 — 실수 삭제 방지로 잠금(편집에서만 삭제).
-                        Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.secondary)
-                    } else {
-                        Button(role: .destructive) { onDelete() } label: {
-                            Image(systemName: "trash").font(.system(size: 11))
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.red)
-                    }
-                } else if routine.kind == .fixed {
-                    Image(systemName: "lock.fill").font(.system(size: 10)).foregroundStyle(.secondary.opacity(0.45))
-                }
-            }
-
-            Text(routine.scheduleDescription)
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)   // 1줄짜리도 2줄 공간 확보 → 모든 블록 높이 통일
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 6) {
-                if routine.kind == .fixed {
-                    Text(String(format: "%.1fh/일", routine.durationHours))
-                        .font(.system(size: 11, weight: .medium))
-                }
-                Text(String(format: "%.1fh/주", routine.totalWeeklyHours))
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-            .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(color.opacity(hovering ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(hovering ? 0.45 : 0.28), lineWidth: 1))
-        .contentShape(RoundedRectangle(cornerRadius: 8))
-        .draggable("routine:\(routine.name)")
-        .onHover { hovering = $0 }
-        .onTapGesture(count: 2) { onEdit() }
-        .help(routine.scheduleDescription)
     }
 }
 
@@ -159,8 +73,6 @@ struct RoutineEditorView: View {
     @State private var startHour: Double = 7
     @State private var durationHours: Double = 1
     @State private var weeklyHours: Double = 4
-    @State private var sessionsPerDay: Int = 0
-    @State private var showingDeleteConfirm = false
 
     private let iconOptions: [String] = [
         "moon.fill", "fork.knife", "figure.run", "figure.walk", "figure.strengthtraining.traditional",
@@ -212,22 +124,14 @@ struct RoutineEditorView: View {
                         HStack {
                             Text("시작")
                             Spacer()
-                            DatePicker("", selection: startTimeBinding, displayedComponents: .hourAndMinute)
-                                .labelsHidden()
-                            Text(endTimeLabel)
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
+                            TimeStepper(value: $startHour, range: 0...24, step: 0.5)
                         }
                         HStack {
-                            Text("길이")
+                            Text("길이 (h)")
                             Spacer()
                             TextField("", value: $durationHours, format: .number.precision(.fractionLength(0...2)))
-                                .frame(width: 56)
+                                .frame(width: 80)
                                 .multilineTextAlignment(.trailing)
-                            Text("h").foregroundStyle(.secondary)
-                            Stepper("", value: $durationHours, in: 0.25...24, step: 0.5)
-                                .labelsHidden()
                         }
                         HStack {
                             Text("주간 합계")
@@ -247,24 +151,7 @@ struct RoutineEditorView: View {
                                 .frame(width: 100)
                                 .multilineTextAlignment(.trailing)
                         }
-                        HStack {
-                            Text("하루 횟수")
-                            Spacer()
-                            Stepper(sessionsPerDay > 0 ? "\(sessionsPerDay)회 (끼니·세션)" : "미설정",
-                                    value: $sessionsPerDay, in: 0...12)
-                        }
-                        if weeklyHours > 0 {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("계산")
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(quotaPreview)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.trailing)
-                            }
-                            .font(.callout)
-                        }
-                        Text("정확한 요일·시간 없이 주 단위로만 추적합니다. 자유 시간 계산에는 그대로 반영됩니다.")
+                        Text("정확한 요일/시간 없이 주 단위로만 추적. 자유 시간 계산에는 그대로 반영돼.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -275,14 +162,10 @@ struct RoutineEditorView: View {
             Divider()
 
             HStack {
-                if let existing {
+                if existing != nil {
                     Button(role: .destructive) {
-                        if existing.kind == .fixed {
-                            showingDeleteConfirm = true   // 고정 루틴은 확인 후 삭제
-                        } else {
-                            context.delete(existing); try? context.save()
-                            dismiss()
-                        }
+                        if let existing { context.delete(existing); try? context.save() }
+                        dismiss()
                     } label: {
                         Text("삭제")
                     }
@@ -298,15 +181,6 @@ struct RoutineEditorView: View {
             .padding(20)
         }
         .onAppear { loadExisting() }
-        .alert("고정 루틴 삭제", isPresented: $showingDeleteConfirm) {
-            Button("삭제", role: .destructive) {
-                if let existing { context.delete(existing); try? context.save() }
-                dismiss()
-            }
-            Button("취소", role: .cancel) { }
-        } message: {
-            Text("협상 불가 고정 루틴입니다. 이 루틴과 주간 배치가 모두 삭제됩니다. 계속할까요?")
-        }
     }
 
     private var iconPicker: some View {
@@ -327,36 +201,6 @@ struct RoutineEditorView: View {
         }
     }
 
-    /// startHour(Double) ↔ Date 브리지 — 시:분 DatePicker용.
-    private var startTimeBinding: Binding<Date> {
-        Binding(
-            get: {
-                let total = Int((startHour * 60).rounded())
-                var comps = DateComponents()
-                comps.hour = (total / 60) % 24
-                comps.minute = total % 60
-                return Calendar.current.date(from: comps) ?? Date()
-            },
-            set: { newDate in
-                let c = Calendar.current.dateComponents([.hour, .minute], from: newDate)
-                startHour = Double(c.hour ?? 0) + Double(c.minute ?? 0) / 60
-            }
-        )
-    }
-
-    private var endTimeLabel: String {
-        "→ " + formatHour(startHour + durationHours)
-    }
-
-    private var quotaPreview: String {
-        let daily = weeklyHours / 7
-        var s = "일 평균 " + formatDuration(daily)
-        if sessionsPerDay > 0 {
-            s += " · 회당 약 " + formatDuration(daily / Double(sessionsPerDay))
-        }
-        return s
-    }
-
     private var isValid: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
         if kind == .fixed { return !selectedDays.isEmpty && durationHours > 0 }
@@ -372,7 +216,6 @@ struct RoutineEditorView: View {
         startHour = existing.startHour
         durationHours = existing.durationHours
         weeklyHours = existing.weeklyHours
-        sessionsPerDay = existing.sessionsPerDay
     }
 
     private func save() {
@@ -385,7 +228,6 @@ struct RoutineEditorView: View {
             existing.startHour = startHour
             existing.durationHours = durationHours
             existing.weeklyHours = weeklyHours
-            existing.sessionsPerDay = sessionsPerDay
         } else {
             let r = Routine(
                 name: name,
@@ -395,7 +237,6 @@ struct RoutineEditorView: View {
                 startHour: startHour,
                 durationHours: durationHours,
                 weeklyHours: weeklyHours,
-                sessionsPerDay: sessionsPerDay,
                 sortIndex: Int(Date().timeIntervalSince1970)
             )
             context.insert(r)
@@ -429,3 +270,18 @@ private struct DayToggle: View {
     }
 }
 
+private struct TimeStepper: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(formatHour(value))
+                .monospacedDigit()
+                .frame(width: 60, alignment: .trailing)
+            Stepper("", value: $value, in: range, step: step)
+                .labelsHidden()
+        }
+    }
+}

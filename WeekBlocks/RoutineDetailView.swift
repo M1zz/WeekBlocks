@@ -60,7 +60,7 @@ struct RoutineDetailView: View {
                     title: "시간",
                     value: routine.kind == .fixed
                         ? String(format: "%.1fh/일  ·  %.1fh/주", routine.durationHours, routine.totalWeeklyHours)
-                        : routine.scheduleDescription,
+                        : String(format: "%.1fh/주", routine.totalWeeklyHours),
                     color: routine.displayColor
                 )
                 if routine.kind == .fixed {

@@ -36,9 +36,9 @@ struct ReflectionView: View {
 
             if weekBlocks.isEmpty {
                 ContentUnavailableView(
-                    "이번 주에는 계획된 블록이 없습니다",
+                    "이 주에는 계획된 블록이 없어",
                     systemImage: "tray",
-                    description: Text("주간 계획을 먼저 채운 뒤 다시 확인하세요.")
+                    description: Text("주간 계획을 먼저 채우고 다시 와줘.")
                 )
                 .frame(maxHeight: .infinity)
             } else {
@@ -58,8 +58,8 @@ struct ReflectionView: View {
 
             HStack {
                 Spacer()
-                Button("완료") { dismiss() }
-                    .keyboardShortcut(.defaultAction)
+                Button("닫기") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
             }
             .padding(20)
         }

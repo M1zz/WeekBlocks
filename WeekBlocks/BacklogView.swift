@@ -4,106 +4,67 @@ import SwiftData
 struct BacklogSection: View {
     @Environment(\.modelContext) private var context
 
-    let allItems: [BacklogItem]
-    let weekStart: Date
-    /// 고정 루틴이 확보돼 있을 때만 할 일을 작성할 수 있다.
-    var canPlan: Bool = true
+    let items: [BacklogItem]
 
     @Query(sort: [SortDescriptor(\BacklogCategory.sortIndex), SortDescriptor(\BacklogCategory.createdAt)])
     private var categories: [BacklogCategory]
 
     @AppStorage("didSeedBacklogCategories") private var didSeedCategories = false
 
+    @State private var newTitle = ""
+    @State private var newDuration: Double = 1
+    @State private var newCategoryID: String? = nil
     @State private var filterCategoryID: String? = nil   // nil = 전체
-    @State private var showingComposer = false
-    @State private var showingAllBacklog = false
-
-    private let cal = Calendar(identifier: .iso8601)
-
-    /// 이번 주 백로그. (iOS Todo에서 완료 처리한 항목은 제외)
-    private var weekItems: [BacklogItem] {
-        allItems.filter { !$0.isCompleted && cal.isDate($0.weekStartDate, inSameDayAs: weekStart) }
-    }
+    @State private var showingCategoryManager = false
+    @FocusState private var isAddFocused: Bool
 
     private var filteredItems: [BacklogItem] {
-        guard let f = filterCategoryID else { return weekItems }
-        return weekItems.filter { $0.categoryID == f }
+        guard let f = filterCategoryID else { return items }
+        return items.filter { $0.categoryID == f }
     }
 
-    /// 이번 주보다 과거 주에 남아 있는(못 한) 백로그 수.
-    private var carryoverCount: Int {
-        allItems.filter { !$0.isCompleted && $0.weekStartDate < weekStart && !cal.isDate($0.weekStartDate, inSameDayAs: weekStart) }.count
-    }
-
-    /// 항목별 색상: 카테고리가 있으면 카테고리 색(같은 카테고리=같은 색),
-    /// 없으면 카테고리가 안 쓰는 팔레트에서 겹치지 않게 고유 색을 배정.
-    private var itemColorMap: [String: Color] {
-        let usedCategoryColors = Set(categories.map(\.colorName))
-        let freePool = Rainbow.spectrum.filter { !usedCategoryColors.contains($0.name) }
-        let palette = (freePool.isEmpty ? Rainbow.spectrum : freePool).map { Color(hex: $0.hex) ?? .accentColor }
-
-        var map: [String: Color] = [:]
-        var i = 0
-        for item in weekItems {
-            if let cid = item.categoryID, let cat = categories.first(where: { $0.uuid == cid }) {
-                map[item.dragToken] = cat.displayColor
-            } else if !palette.isEmpty {
-                map[item.dragToken] = palette[i % palette.count]
-                i += 1
-            } else {
-                map[item.dragToken] = .secondary
-            }
-        }
-        return map
+    private func category(for id: String?) -> BacklogCategory? {
+        guard let id else { return nil }
+        return categories.first { $0.uuid == id }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label("백로그 — 이번 주", systemImage: "tray.full")
+                Label("백로그 — 이번 주에 할 것들", systemImage: "tray.full")
                     .font(.headline)
-                if !weekItems.isEmpty {
-                    Text("\(filteredItems.count)개 · \(formatDuration(filteredItems.reduce(0) { $0 + $1.durationHours }))")
+                if !items.isEmpty {
+                    Text("(\(filteredItems.count))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-
                 Button {
-                    showingAllBacklog = true
+                    showingCategoryManager = true
                 } label: {
-                    HStack(spacing: 4) {
-                        Label("전체 백로그", systemImage: "archivebox")
-                        if carryoverCount > 0 {
-                            Text("\(carryoverCount)")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Color.orange, in: Capsule())
-                        }
-                    }
+                    Label("카테고리 관리", systemImage: "tag")
                 }
                 .buttonStyle(.borderless)
-
-                Button {
-                    showingComposer = true
-                } label: {
-                    Label("할 일 작성", systemImage: "square.and.pencil")
-                }
-                .buttonStyle(.borderless)
-                .disabled(!canPlan)
             }
 
             // 카테고리 필터 칩
-            if !categories.isEmpty && canPlan {
+            if !categories.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        FilterChip(label: "전체", color: .secondary, icon: "square.grid.2x2",
-                                   selected: filterCategoryID == nil) { filterCategoryID = nil }
+                        FilterChip(
+                            label: "전체",
+                            color: .secondary,
+                            icon: "square.grid.2x2",
+                            selected: filterCategoryID == nil
+                        ) { filterCategoryID = nil }
+
                         ForEach(categories) { c in
-                            FilterChip(label: c.name, color: c.displayColor, icon: c.iconName,
-                                       selected: filterCategoryID == c.uuid) {
+                            FilterChip(
+                                label: c.name,
+                                color: c.displayColor,
+                                icon: c.iconName,
+                                selected: filterCategoryID == c.uuid
+                            ) {
                                 filterCategoryID = (filterCategoryID == c.uuid) ? nil : c.uuid
                             }
                         }
@@ -112,84 +73,165 @@ struct BacklogSection: View {
                 }
             }
 
-            if !canPlan {
-                lockedNotice
-            } else if filteredItems.isEmpty {
-                emptyState
+            if filteredItems.isEmpty {
+                Text(items.isEmpty
+                     ? "할 일을 추가하고 아래 주간 계획으로 드래그하면 돼. 아래 추천을 눌러 바로 시작해도 좋아."
+                     : "이 카테고리엔 아직 할 일이 없어.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 2)
             } else {
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 8)],
-                    alignment: .leading,
-                    spacing: 8
-                ) {
+                LazyVStack(spacing: 5) {
                     ForEach(filteredItems) { item in
-                        BacklogBlock(
+                        BacklogItemRow(
                             item: item,
                             categories: categories,
-                            tint: itemColorMap[item.dragToken] ?? .secondary,
-                            onDelete: { context.delete(item); try? context.save() },
-                            onSetCategory: { id in item.categoryID = id; try? context.save() }
+                            onDelete: {
+                                context.delete(item)
+                                try? context.save()
+                            },
+                            onSetCategory: { id in
+                                item.categoryID = id
+                                try? context.save()
+                            }
                         )
                     }
                 }
             }
-        }
-        .task { await reconcileCategories() }
-        .sheet(isPresented: $showingComposer) {
-            BacklogComposerView(weekStart: weekStart)
-                .frame(minWidth: 540, minHeight: 560)
-        }
-        .sheet(isPresented: $showingAllBacklog) {
-            AllBacklogView(currentWeek: weekStart)
-                .frame(minWidth: 560, minHeight: 600)
-        }
-    }
 
-    private var emptyState: some View {
-        HStack(spacing: 8) {
-            Text(weekItems.isEmpty
-                 ? "이번 주 할 일이 아직 없습니다."
-                 : "이 카테고리엔 할 일이 없습니다.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            if weekItems.isEmpty {
-                Button {
-                    showingComposer = true
-                } label: {
-                    Label("할 일 작성", systemImage: "square.and.pencil")
+            // Suggestion chips — 백지에서 시작하지 않도록 한 번 탭으로 추가
+            if !availableSuggestions.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(items.isEmpty ? "이런 걸 자주 적어 — 눌러서 추가" : "추천")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 130), spacing: 6)],
+                        alignment: .leading,
+                        spacing: 6
+                    ) {
+                        ForEach(availableSuggestions, id: \.title) { s in
+                            SuggestionChip(suggestion: s) { addSuggestion(s) }
+                        }
+                    }
                 }
-                .buttonStyle(.borderless)
+                .padding(.top, 2)
             }
-            Spacer()
+
+            // Quick-add bar
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+
+                TextField("할 일 추가...", text: $newTitle)
+                    .focused($isAddFocused)
+                    .onSubmit { addItem() }
+
+                if !categories.isEmpty {
+                    categoryPicker
+                }
+
+                HStack(spacing: 2) {
+                    TextField("", value: $newDuration, format: .number.precision(.fractionLength(0...1)))
+                        .frame(width: 36)
+                        .multilineTextAlignment(.trailing)
+                    Text("h")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+
+                Button("추가", action: addItem)
+                    .buttonStyle(.borderless)
+                    .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
         }
-        .padding(.vertical, 2)
+        .task { seedCategoriesIfNeeded() }
+        .onChange(of: filterCategoryID) { _, newValue in
+            // 특정 카테고리로 필터링하면 새 항목도 그 카테고리로 들어가게
+            newCategoryID = newValue
+        }
+        .sheet(isPresented: $showingCategoryManager) {
+            CategoryManagerView()
+                .frame(minWidth: 440, minHeight: 460)
+        }
     }
 
-    private var lockedNotice: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.fill")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-            Text("고정 루틴을 먼저 추가하면 할 일을 계획할 수 있습니다.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Spacer()
+    private var categoryPicker: some View {
+        let current = category(for: newCategoryID)
+        return Menu {
+            Button {
+                newCategoryID = nil
+            } label: {
+                Label("미분류", systemImage: newCategoryID == nil ? "checkmark" : "circle")
+            }
+            Divider()
+            ForEach(categories) { c in
+                Button {
+                    newCategoryID = c.uuid
+                } label: {
+                    Label(c.name, systemImage: newCategoryID == c.uuid ? "checkmark" : c.iconName)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(current?.displayColor ?? Color.secondary.opacity(0.4))
+                    .frame(width: 8, height: 8)
+                Text(current?.name ?? "미분류")
+                    .font(.system(size: 12))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8))
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 10)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .menuStyle(.borderlessButton)
+        .fixedSize()
     }
 
-    private func reconcileCategories() async {
-        // CloudKit 동기화가 아직 기존 카테고리를 내려받기 전이면 categories가
-        // 비어 보여서 기본값이 중복 시딩된다. 초기 임포트가 정착할 시간을 잠깐 준다.
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
+    private func addItem() {
+        let t = newTitle.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return }
+        let maxIndex = items.map(\.sortIndex).max() ?? -1
+        context.insert(BacklogItem(title: t, durationHours: newDuration, sortIndex: maxIndex + 1, categoryID: newCategoryID))
+        try? context.save()
+        newTitle = ""
+        newDuration = 1
+        isAddFocused = true
+    }
 
-        // (A) 같은 이름의 중복 카테고리를 하나로 합친다.
-        //     (과거 동기화 경쟁으로 생긴 "업무 업무 / 개인 개인" 정리)
-        dedupeCategoriesByName()
+    // MARK: Suggestions
 
-        // (B) 정말로 카테고리가 하나도 없을 때만, 그리고 한 번만 기본값을 넣는다.
+    /// 백지에서 시작하지 않도록 자주 쓰는 할 일 후보
+    private static let allSuggestions: [TaskSuggestion] = [
+        TaskSuggestion(icon: "book", title: "책 1챕터 읽기", hours: 1),
+        TaskSuggestion(icon: "figure.run", title: "운동 3회", hours: 3),
+        TaskSuggestion(icon: "doc.text", title: "주간 보고서 작성", hours: 2),
+        TaskSuggestion(icon: "envelope", title: "밀린 메일 정리", hours: 0.5),
+        TaskSuggestion(icon: "cart", title: "장보기", hours: 1),
+        TaskSuggestion(icon: "sparkles", title: "집 정리·청소", hours: 1.5),
+        TaskSuggestion(icon: "brain.head.profile", title: "새 기술 공부", hours: 2),
+        TaskSuggestion(icon: "phone", title: "가족·지인 연락", hours: 0.5),
+        TaskSuggestion(icon: "creditcard", title: "가계부 정리", hours: 0.5),
+        TaskSuggestion(icon: "calendar", title: "다음 주 계획 세우기", hours: 1),
+    ]
+
+    private var availableSuggestions: [TaskSuggestion] {
+        let existing = Set(items.map { $0.title })
+        return Self.allSuggestions.filter { !existing.contains($0.title) }
+    }
+
+    private func addSuggestion(_ s: TaskSuggestion) {
+        let maxIndex = items.map(\.sortIndex).max() ?? -1
+        context.insert(BacklogItem(title: s.title, durationHours: s.hours, sortIndex: maxIndex + 1, categoryID: newCategoryID))
+        try? context.save()
+    }
+
+    private func seedCategoriesIfNeeded() {
         guard !didSeedCategories, categories.isEmpty else { return }
         didSeedCategories = true
         let defaults: [(String, String, String)] = [
@@ -198,39 +240,8 @@ struct BacklogSection: View {
             ("건강", "orange", "heart"),
             ("학습", "purple", "book"),
         ]
-        var existingNames = Set(categories.map { $0.name.trimmingCharacters(in: .whitespaces) })
-        for (i, d) in defaults.enumerated() where !existingNames.contains(d.0) {
+        for (i, d) in defaults.enumerated() {
             context.insert(BacklogCategory(name: d.0, colorName: d.1, iconName: d.2, sortIndex: i))
-            existingNames.insert(d.0)
-        }
-        try? context.save()
-    }
-
-    /// 이름이 같은 카테고리를 가장 먼저 만들어진 하나로 합치고,
-    /// 나머지를 쓰던 항목은 살아남은 카테고리로 재연결한 뒤 중복을 삭제한다.
-    private func dedupeCategoriesByName() {
-        var survivors: [String: BacklogCategory] = [:]   // 이름(정규화) → 살아남을 카테고리
-        var duplicates: [BacklogCategory] = []
-        // createdAt 오름차순으로 훑으며 각 이름의 첫 번째를 살린다.
-        for c in categories.sorted(by: { $0.createdAt < $1.createdAt }) {
-            let key = c.name.trimmingCharacters(in: .whitespaces).lowercased()
-            guard !key.isEmpty else { continue }
-            if survivors[key] == nil {
-                survivors[key] = c
-            } else {
-                duplicates.append(c)
-            }
-        }
-        guard !duplicates.isEmpty else { return }
-
-        for dup in duplicates {
-            let key = dup.name.trimmingCharacters(in: .whitespaces).lowercased()
-            guard let keep = survivors[key] else { continue }
-            // 중복 카테고리를 참조하던 항목을 살아남은 카테고리로 옮긴다.
-            for item in allItems where item.categoryID == dup.uuid {
-                item.categoryID = keep.uuid
-            }
-            context.delete(dup)
         }
         try? context.save()
     }
@@ -267,60 +278,65 @@ struct FilterChip: View {
     }
 }
 
-/// 드래그해서 요일에 떨어뜨리기 좋은 백로그 블록(카드).
-struct BacklogBlock: View {
+struct BacklogItemRow: View {
     let item: BacklogItem
     let categories: [BacklogCategory]
-    let tint: Color
     let onDelete: () -> Void
     let onSetCategory: (String?) -> Void
 
-    @State private var hovering = false
+    @State private var isHovering = false
 
-    private var category: BacklogCategory? { categories.first { $0.uuid == item.categoryID } }
+    private var category: BacklogCategory? {
+        categories.first { $0.uuid == item.categoryID }
+    }
 
     var body: some View {
-        HStack(spacing: 7) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(tint)
-                .frame(width: 3)
+        HStack(spacing: 8) {
+            Image(systemName: "line.3.horizontal")
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
 
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 5) {
-                    if let category {
-                        Text(category.name)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(tint)
-                    }
-                    Text(String(format: "%.1fh", item.durationHours))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+            if let category {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(category.displayColor)
+                        .frame(width: 7, height: 7)
+                    Text(category.name)
+                        .font(.system(size: 11, weight: .medium))
                 }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(category.displayColor.opacity(0.12), in: Capsule())
+                .foregroundStyle(category.displayColor)
             }
 
-            if hovering {
-                Button(action: onDelete) {
-                    Image(systemName: "xmark").font(.system(size: 9))
-                }
-                .buttonStyle(.plain)
+            Text(item.title)
+                .font(.system(size: 13))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text(String(format: "%.1fh", item.durationHours))
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+                .monospacedDigit()
+
+            Button(action: onDelete) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10))
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .opacity(isHovering ? 1 : 0)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(tint.opacity(0.30), lineWidth: 0.6))
-        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(Color.secondary.opacity(0.15), lineWidth: 0.5)
+        )
         .draggable(item.dragToken)
-        .onHover { hovering = $0 }
-        .help("드래그해서 요일에 배치")
+        .onHover { isHovering = $0 }
         .contextMenu {
             Menu("카테고리 지정") {
                 Button {
@@ -345,340 +361,44 @@ struct BacklogBlock: View {
     }
 }
 
-// MARK: - 할 일 작성 (이번 주, TODO 리스트 방식)
-
-struct BacklogComposerView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let weekStart: Date
-
-    @Query(sort: [SortDescriptor(\BacklogItem.sortIndex), SortDescriptor(\BacklogItem.createdAt)])
-    private var allItems: [BacklogItem]
-    @Query(sort: [SortDescriptor(\BacklogCategory.sortIndex), SortDescriptor(\BacklogCategory.createdAt)])
-    private var categories: [BacklogCategory]
-
-    @State private var newTitle = ""
-    @State private var defaultCategoryID: String? = nil
-    @State private var showingCategoryManager = false
-    @FocusState private var focused: Bool
-
-    private let cal = Calendar(identifier: .iso8601)
-    private var weekItems: [BacklogItem] {
-        allItems.filter { !$0.isCompleted && cal.isDate($0.weekStartDate, inSameDayAs: weekStart) }
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("이번 주 할 일").font(.title3.weight(.medium))
-                    Text("입력하고 Enter ↵ 로 계속 추가하세요").font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button { showingCategoryManager = true } label: {
-                    Label("카테고리", systemImage: "tag")
-                }
-                .buttonStyle(.borderless)
-            }
-            .padding(20)
-
-            Divider()
-
-            // TODO 방식 입력 줄 — 제목 입력 후 Enter 로 즉시 추가, 포커스 유지
-            HStack(spacing: 10) {
-                categoryDefaultMenu
-                TextField("할 일 입력 후 Enter", text: $newTitle)
-                    .textFieldStyle(.plain)
-                    .font(.title3)
-                    .focused($focused)
-                    .onSubmit(addAndContinue)
-                Button("추가", action: addAndContinue)
-                    .buttonStyle(.borderless)
-                    .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
-
-            Divider()
-
-            if weekItems.isEmpty {
-                Spacer()
-                Text("아직 할 일이 없습니다. 위에 입력해 추가하세요.")
-                    .foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(weekItems) { item in
-                            ComposerItemRow(item: item, categories: categories) {
-                                context.delete(item); try? context.save()
-                            }
-                        }
-                    }
-                    .padding(20)
-                }
-            }
-
-            Divider()
-
-            HStack {
-                Text("\(weekItems.count)개 · 합계 \(formatDuration(weekItems.reduce(0) { $0 + $1.durationHours }))")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("완료") { dismiss() }
-                    .buttonStyle(.borderedProminent)
-            }
-            .padding(20)
-        }
-        .onAppear { focused = true }
-        .sheet(isPresented: $showingCategoryManager) {
-            CategoryManagerView().frame(minWidth: 440, minHeight: 460)
-        }
-    }
-
-    private var categoryDefaultMenu: some View {
-        let current = categories.first { $0.uuid == defaultCategoryID }
-        return Menu {
-            Button { defaultCategoryID = nil } label: {
-                Label("미분류", systemImage: defaultCategoryID == nil ? "checkmark" : "circle")
-            }
-            Divider()
-            ForEach(categories) { c in
-                Button { defaultCategoryID = c.uuid } label: {
-                    Label(c.name, systemImage: defaultCategoryID == c.uuid ? "checkmark" : c.iconName)
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Circle().fill(current?.displayColor ?? Color.secondary.opacity(0.4)).frame(width: 9, height: 9)
-                Text(current?.name ?? "미분류").font(.callout)
-                Image(systemName: "chevron.down").font(.system(size: 8)).foregroundStyle(.secondary)
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help("새 항목의 기본 카테고리")
-    }
-
-    private func addAndContinue() {
-        let t = newTitle.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return }
-        let maxIndex = allItems.map(\.sortIndex).max() ?? -1
-        context.insert(BacklogItem(title: t, durationHours: 1, sortIndex: maxIndex + 1,
-                                   categoryID: defaultCategoryID, weekStartDate: weekStart))
-        try? context.save()
-        newTitle = ""
-        focused = true
-    }
+struct TaskSuggestion {
+    let icon: String
+    let title: String
+    let hours: Double
 }
 
-struct ComposerItemRow: View {
-    @Bindable var item: BacklogItem
-    let categories: [BacklogCategory]
-    @Environment(\.modelContext) private var context
-    let onDelete: () -> Void
-
-    private var category: BacklogCategory? { categories.first { $0.uuid == item.categoryID } }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            categoryMenu
-
-            TextField("할 일", text: $item.title)
-                .textFieldStyle(.plain)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: 2) {
-                TextField("", value: $item.durationHours, format: .number.precision(.fractionLength(0...1)))
-                    .frame(width: 38)
-                    .multilineTextAlignment(.trailing)
-                Text("h").font(.callout).foregroundStyle(.secondary)
-            }
-            Stepper("", value: $item.durationHours, in: 0.25...12, step: 0.25)
-                .labelsHidden()
-
-            Button(role: .destructive, action: onDelete) {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(.red)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        .onChange(of: item.title) { _, _ in try? context.save() }
-        .onChange(of: item.durationHours) { _, _ in try? context.save() }
-    }
-
-    private var categoryMenu: some View {
-        Menu {
-            Button { item.categoryID = nil; try? context.save() } label: {
-                Label("미분류", systemImage: item.categoryID == nil ? "checkmark" : "circle")
-            }
-            Divider()
-            ForEach(categories) { c in
-                Button { item.categoryID = c.uuid; try? context.save() } label: {
-                    Label(c.name, systemImage: item.categoryID == c.uuid ? "checkmark" : c.iconName)
-                }
-            }
-        } label: {
-            Circle()
-                .fill(category?.displayColor ?? Color.secondary.opacity(0.4))
-                .frame(width: 11, height: 11)
-                .overlay(Circle().stroke(Color.secondary.opacity(0.3), lineWidth: 0.5))
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .help(category?.name ?? "미분류")
-    }
-}
-
-// MARK: - 전체 백로그 (지난 주 포함)
-
-struct AllBacklogView: View {
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    let currentWeek: Date
-
-    @Query(sort: [SortDescriptor(\BacklogItem.weekStartDate, order: .reverse), SortDescriptor(\BacklogItem.sortIndex)])
-    private var allItems: [BacklogItem]
-    @Query(sort: [SortDescriptor(\BacklogCategory.sortIndex), SortDescriptor(\BacklogCategory.createdAt)])
-    private var categories: [BacklogCategory]
-
-    private let cal = Calendar(identifier: .iso8601)
-
-    /// 항목이 존재하는 주들 (최신 주 우선).
-    private var weeks: [Date] {
-        var seen = Set<Date>(); var result: [Date] = []
-        for it in allItems where !seen.contains(it.weekStartDate) {
-            seen.insert(it.weekStartDate); result.append(it.weekStartDate)
-        }
-        return result
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("전체 백로그").font(.title2.weight(.semibold))
-                    Text("지난 주에 못 한 항목을 이번 주로 가져올 수 있습니다")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button("완료") { dismiss() }.buttonStyle(.borderedProminent)
-            }
-            .padding(20)
-
-            Divider()
-
-            if allItems.isEmpty {
-                Spacer()
-                Text("백로그가 비어 있습니다.").foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 16) {
-                        ForEach(weeks, id: \.self) { week in
-                            let items = allItems.filter { cal.isDate($0.weekStartDate, inSameDayAs: week) }
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(weekLabel(week))
-                                        .font(.headline)
-                                        .foregroundStyle(isCurrent(week) ? Color.accentColor : .primary)
-                                    Text("\(items.count)개").font(.caption).foregroundStyle(.secondary)
-                                    Spacer()
-                                    Text("합계 \(formatDuration(items.reduce(0) { $0 + $1.durationHours }))")
-                                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                                }
-                                ForEach(items) { item in
-                                    AllBacklogRow(
-                                        item: item,
-                                        categories: categories,
-                                        isCurrentWeek: isCurrent(week),
-                                        onCarry: { item.weekStartDate = currentWeek; try? context.save() },
-                                        onDelete: { context.delete(item); try? context.save() }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    .padding(20)
-                }
-            }
-        }
-    }
-
-    private func isCurrent(_ w: Date) -> Bool { cal.isDate(w, inSameDayAs: currentWeek) }
-
-    private func weekLabel(_ week: Date) -> String {
-        let days = cal.dateComponents([.day], from: currentWeek, to: week).day ?? 0
-        let offset = Int((Double(days) / 7).rounded())
-        let f = DateFormatter(); f.dateFormat = "M월 d일"
-        let end = cal.date(byAdding: .day, value: 6, to: week) ?? week
-        let range = "\(f.string(from: week))–\(f.string(from: end))"
-        let rel: String
-        switch offset {
-        case 0: rel = "이번 주"
-        case -1: rel = "지난 주"
-        case 1: rel = "다음 주"
-        case let n where n < 0: rel = "\(-n)주 전"
-        default: rel = "\(offset)주 후"
-        }
-        return "\(rel) · \(range)"
-    }
-}
-
-struct AllBacklogRow: View {
-    let item: BacklogItem
-    let categories: [BacklogCategory]
-    let isCurrentWeek: Bool
-    let onCarry: () -> Void
-    let onDelete: () -> Void
+struct SuggestionChip: View {
+    let suggestion: TaskSuggestion
+    let onTap: () -> Void
 
     @State private var hovering = false
-    private var category: BacklogCategory? { categories.first { $0.uuid == item.categoryID } }
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let c = category {
-                Circle().fill(c.displayColor).frame(width: 7, height: 7)
+        Button(action: onTap) {
+            HStack(spacing: 5) {
+                Image(systemName: suggestion.icon)
+                    .font(.system(size: 10))
+                Text(suggestion.title)
+                    .font(.system(size: 12))
+                    .lineLimit(1)
+                Spacer(minLength: 2)
+                Image(systemName: "plus")
+                    .font(.system(size: 9, weight: .semibold))
+                    .opacity(0.6)
             }
-            if item.isCompleted {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.green)
-            }
-            Text(item.title)
-                .font(.system(size: 13))
-                .strikethrough(item.isCompleted)
-                .foregroundStyle(item.isCompleted ? .secondary : .primary)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(String(format: "%.1fh", item.durationHours))
-                .font(.system(size: 11)).foregroundStyle(.secondary).monospacedDigit()
-
-            if !isCurrentWeek && !item.isCompleted {
-                Button(action: onCarry) {
-                    Label("이번 주로", systemImage: "arrow.uturn.left")
-                }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .help("이 항목을 이번 주 백로그로 가져옵니다")
-            }
-
-            Button(role: .destructive, action: onDelete) {
-                Image(systemName: "xmark").font(.system(size: 10))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .opacity(hovering ? 1 : 0)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Color.accentColor.opacity(hovering ? 0.16 : 0.08),
+                in: Capsule()
+            )
+            .overlay(Capsule().stroke(Color.accentColor.opacity(0.25), lineWidth: 0.5))
+            .foregroundStyle(Color.accentColor)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.12), lineWidth: 0.5))
+        .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .help("백로그에 '\(suggestion.title)' 추가 (\(String(format: "%.1fh", suggestion.hours)))")
     }
 }
 
@@ -711,7 +431,7 @@ struct CategoryManagerView: View {
 
             if categories.isEmpty {
                 Spacer()
-                Text("아직 카테고리가 없습니다. 아래에서 추가하세요.")
+                Text("아직 카테고리가 없어. 아래에서 추가해봐.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
                 Spacer()

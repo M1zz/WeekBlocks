@@ -1,29 +1,10 @@
 import SwiftUI
 
-/// '이번 주 계획' 컬럼에 시각 순으로 섞어 표시하는 한 항목.
-/// '요일별 하루' 타임라인의 보이는 조각을 그대로 따른다:
-/// - 고정 루틴이 자정을 넘겨 두 조각이면 각 조각이 따로(occurrenceID로 구분) → 위·아래 두 번 표시.
-/// - 유연 쿼터(끼니)는 다른 일정과 겹치지 않는 세션만 자기 시각 위치에 표시.
-enum DayPlanItem: Identifiable {
-    case fixedRoutine(Routine, occurrenceID: String, atHour: Double, hours: Double)
-    case quotaSession(Routine, sessionIndex: Int, atHour: Double)
-    case block(PlanBlock)
-
-    var id: String {
-        switch self {
-        case .fixedRoutine(_, let oid, _, _): "fixed:\(oid)"
-        case .quotaSession(let r, let idx, _): "quota:\(r.name):\(idx)"
-        case .block(let b): "block:\(String(describing: b.persistentModelID))"
-        }
-    }
-}
-
 struct DayColumn: View {
     let day: DayOfWeek
     let date: Date
-    var canPlan: Bool = true
-    /// 시각 순으로 정렬된 통합 항목(고정 루틴·쿼터·블록).
-    let items: [DayPlanItem]
+    let routines: [Routine]
+    let blocks: [PlanBlock]
     let onAdd: () -> Void
     let onEdit: (PlanBlock) -> Void
     let onEditRoutine: (Routine) -> Void
@@ -58,24 +39,20 @@ struct DayColumn: View {
             .frame(maxWidth: .infinity, alignment: .center)
             .padding(.bottom, 2)
 
-            // 고정 루틴·유연 쿼터·계획 블록을 시각 순으로 섞어, '요일별 하루' 타임라인과 같은 흐름으로 표시.
-            ForEach(items) { item in
-                switch item {
-                case .fixedRoutine(let routine, _, let atHour, let hours):
-                    // 자정을 넘겨 쪼개진 조각은 각자 자기 길이를 보여, 합이 루틴 전체 길이가 되도록.
-                    RoutineChip(routine: routine,
-                                subtitleOverride: "\(formatHour(atHour))  \(String(format: "%.1fh", hours))") {
-                        onEditRoutine(routine)
-                    }
-                case .quotaSession(let routine, _, let atHour):
-                    RoutineChip(routine: routine, subtitleOverride: formatHour(atHour)) { onEditRoutine(routine) }
-                case .block(let block):
-                    BlockChip(block: block) { onEdit(block) }
-                }
+            ForEach(routines) { routine in
+                RoutineChip(routine: routine) { onEditRoutine(routine) }
+            }
+
+            if !routines.isEmpty && !blocks.isEmpty {
+                Divider().opacity(0.4)
+            }
+
+            ForEach(blocks) { block in
+                BlockChip(block: block) { onEdit(block) }
             }
 
             Button(action: onAdd) {
-                Image(systemName: canPlan ? "plus" : "lock")
+                Image(systemName: "plus")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -89,8 +66,7 @@ struct DayColumn: View {
                     )
             }
             .buttonStyle(.plain)
-            .disabled(!canPlan)
-            .help(canPlan ? "\(day.longLabel)에 블록 추가" : "고정 루틴을 먼저 추가하세요")
+            .help("\(day.longLabel)에 블록 추가")
         }
         .padding(8)
         .frame(minHeight: 180, alignment: .top)
@@ -105,33 +81,18 @@ struct DayColumn: View {
             }
         }
         .dropDestination(for: String.self) { items, _ in
-            guard canPlan, let token = items.first else { return false }
+            guard let token = items.first else { return false }
             onDropBacklog(token)
             return true
-        } isTargeted: { isDropTargeted = canPlan && $0 }
+        } isTargeted: { isDropTargeted = $0 }
     }
 }
 
 struct RoutineChip: View {
     let routine: Routine
-    /// 컬럼에서 끼니 세션처럼 '이 occurrence의 시각'을 보여주고 싶을 때 부제를 대체.
-    var subtitleOverride: String? = nil
     let onTap: () -> Void
 
     @State private var hovering = false
-
-    private var isQuota: Bool { routine.kind == .quota }
-
-    // 쿼터(유연)는 점선 테두리 + 더 옅은 배경으로 '시간 유연'임을 드러낸다(타임라인 점선과 일관).
-    private var subtitle: String {
-        if let subtitleOverride { return subtitleOverride }
-        if isQuota {
-            var s = String(format: "주 %.1fh", routine.weeklyHours)
-            if routine.sessionsPerDay > 0 { s += " · \(routine.sessionsPerDay)회" }
-            return s
-        }
-        return "\(formatHour(routine.startHour))  \(String(format: "%.1fh", routine.durationHours))"
-    }
 
     var body: some View {
         let color = routine.displayColor
@@ -146,26 +107,24 @@ struct RoutineChip: View {
                     Text(routine.name)
                         .font(.system(size: 12, weight: .semibold))
                         .lineLimit(1)
-                    Text(subtitle)
+                    Text("\(formatHour(routine.startHour))  \(String(format: "%.1fh", routine.durationHours))")
                         .font(.system(size: 10))
                         .opacity(0.7)
                 }
 
                 Spacer()
 
-                Image(systemName: isQuota ? "arrow.left.and.right" : "lock.fill")
+                Image(systemName: "lock.fill")
                     .font(.system(size: 9))
-                    .opacity(isQuota ? 0.5 : 0.35)
+                    .opacity(0.35)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(color.opacity(isQuota ? (hovering ? 0.12 : 0.07) : (hovering ? 0.18 : 0.12)),
-                        in: RoundedRectangle(cornerRadius: 7))
+            .background(color.opacity(hovering ? 0.18 : 0.12), in: RoundedRectangle(cornerRadius: 7))
             .overlay(
                 RoundedRectangle(cornerRadius: 7)
-                    .stroke(color.opacity(hovering ? 0.55 : 0.4),
-                            style: isQuota ? StrokeStyle(lineWidth: 1, dash: [3, 2]) : StrokeStyle(lineWidth: 1))
+                    .stroke(color.opacity(hovering ? 0.5 : 0.3), lineWidth: 1)
             )
             .foregroundStyle(color)
         }
@@ -223,11 +182,7 @@ struct BlockChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        // 다른 요일로 끌어 옮기기 — 드롭 대상(DayColumn)에서 요일을 바꾼다.
-        .draggable("block:" + String(describing: block.persistentModelID))
-        .help(block.successCriteria.isEmpty
-              ? "구체성 미검증 — 클릭해서 다듬기 · 드래그해서 다른 요일로 옮기기"
-              : block.successCriteria + "\n드래그해서 다른 요일로 옮길 수 있습니다.")
+        .help(block.successCriteria.isEmpty ? "구체성 미검증 — 클릭해서 다듬기" : block.successCriteria)
     }
 
     private func reviewTint(_ status: ReviewStatus) -> Color {

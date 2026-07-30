@@ -16,12 +16,6 @@ final class PlanBlock {
     /// Whether the user passed the concreteness check at save time.
     var concreteVerified: Bool = false
 
-    /// 회사일 같은 기존 루틴 시간 *안에서* 진행되는 일정인지.
-    /// true면 자유 시간을 추가로 소비하지 않고, 타임라인에서 루틴 위에 겹쳐 표시한다.
-    var withinRoutine: Bool = false
-    /// 정확한 시작 시각(h). -1 = 미설정(시간대 기반 배치). 루틴 내부 일정에서 사용.
-    var startHour: Double = -1
-
     var createdAt: Date = Date()
 
     // Review (populated after the day passes)
@@ -36,9 +30,7 @@ final class PlanBlock {
          successCriteria: String,
          deliverable: String,
          weekStartDate: Date,
-         concreteVerified: Bool = false,
-         withinRoutine: Bool = false,
-         startHour: Double = -1)
+         concreteVerified: Bool = false)
     {
         self.dayRaw = day.rawValue
         self.timeBandRaw = timeBand.rawValue
@@ -48,8 +40,6 @@ final class PlanBlock {
         self.deliverable = deliverable
         self.weekStartDate = weekStartDate
         self.concreteVerified = concreteVerified
-        self.withinRoutine = withinRoutine
-        self.startHour = startHour
         self.createdAt = Date()
     }
 
@@ -61,18 +51,6 @@ final class PlanBlock {
     var timeBand: TimeBand {
         get { TimeBand(rawValue: timeBandRaw) ?? .evening }
         set { timeBandRaw = newValue.rawValue }
-    }
-
-    /// 하루 일정 흐름대로 정렬하기 위한 대표 시작 시각.
-    /// 정확한 시각이 있으면 그 값을, 없으면 시간대(아침/오후/저녁/심야)의 시작 시각을 쓴다.
-    var sortHour: Double {
-        if startHour >= 0 { return startHour }
-        switch timeBand {
-        case .morning: return 6
-        case .afternoon: return 12
-        case .evening: return 18
-        case .night: return 23
-        }
     }
 
     var reviewStatus: ReviewStatus? {

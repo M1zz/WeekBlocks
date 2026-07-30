@@ -1,113 +1,110 @@
-# 일정 밀도 앱 (Schedule Density App)
+# WeekBlocks
 
-일정의 밀도를 시각화하고, 비어있는 시간대를 추천해주는 iOS 앱입니다.
+A macOS app for **weekly time-blocking with a forced concreteness check**.
+Lock in your non-negotiable routines (sleep, meals, exercise), see how
+much free time you actually have, then commit blocks of it to plans that
+must pass a "is this concrete enough to evaluate?" gate before they're
+allowed to save.
 
-> 🌈 **WeekBlocks(macOS) 지원 페이지** → https://m1zz.github.io/ScheduleDensity/
-> 주간 타임블로킹 앱 WeekBlocks의 사용 안내·FAQ·문의 페이지입니다.
+## Stack
+- macOS 14+ (Sonoma+)
+- SwiftUI + SwiftData
+- No external dependencies
 
-> **패밀리 구조**: 이 프로젝트(`ScheduleDensityApp.xcodeproj`)는 두 개의 타깃을 포함합니다.
-> - **ScheduleDensityApp** (iOS) — 일정 밀도 시각화 + 빈 시간 추천 (`com.example.ScheduleDensityApp`)
-> - **WeekBlocks** (macOS) — 주간 타임블로킹 + 구체성 검사 (표시이름 ScheduleDensity, `com.devkoan.ScheduleDensityApp`)
->
-> iCloud(CloudKit) 동기화: 패밀리 공유 컨테이너 `iCloud.com.devkoan.ScheduleDensity` 사용.
-> macOS 타깃은 적용 완료(SwiftData `cloudKitDatabase: .private(...)`). iOS 타깃은 미적용(아래 todo 참고).
->
-> 빌드:
-> ```
-> xcodebuild -scheme ScheduleDensityApp -destination 'generic/platform=iOS' build
-> xcodebuild -scheme WeekBlocks -destination 'platform=macOS' build
-> ```
-> macOS 앱 소스는 `WeekBlocks/` 폴더에 있습니다.
+## Setting up the Xcode project
 
-## 📱 주요 기능
+The `.xcodeproj` isn't included — generate one fresh and drop these files
+in. Takes ~2 minutes.
 
-1. **주간 캘린더 뷰**
-   - 30분 단위로 일정 표시
-   - 일정이 겹칠수록 색상이 진해짐
-   - 좌우 스와이프로 주 이동
+1. Open **Xcode → File → New → Project → macOS → App**.
+2. Settings:
+   - Product Name: **WeekBlocks**
+   - Interface: **SwiftUI**
+   - Storage: **SwiftData**
+   - Language: **Swift**
+3. In *Build Settings*, set **Minimum Deployments → macOS 14.0**.
+4. Delete the auto-generated `WeekBlocksApp.swift`, `ContentView.swift`,
+   and `Item.swift`.
+5. Drag every `.swift` file from this folder into the Xcode project
+   navigator. Check **"Copy items if needed"**, target = WeekBlocks.
+6. Build & run (⌘R).
 
-2. **반복 일정 지원**
-   - 매일, 평일, 주말, 월수금, 화목 등
-   - 사용자 지정 요일 선택 가능
-   - 기간 설정 (시작일 ~ 종료일)
+On first launch the app seeds three default routines (sleep, meals,
+exercise) so the dashboard isn't empty. Delete them anytime.
 
-3. **시간대 추천**
-   - 일정 밀도가 낮은 시간대 자동 추천
-   - 주간 밀도 분석
-   - 점수 기반 추천 순위
-
-4. **샘플 데이터**
-   - 수업 (매일 09:00-18:00)
-   - 운동 (월수금, 2시간)
-   - 스터디 (주말, 2시간)
-   - 스터디 준비 (수요일, 2시간)
-
-## 🛠 기술 스택
-
-- **SwiftUI**: 모던 UI 프레임워크
-- **Swift Data**: 데이터 영속화
-- **iOS 17.0+**: 최소 지원 버전
-
-## 📂 프로젝트 구조
+## File map
 
 ```
-ScheduleDensityApp/
-├── Models/
-│   ├── Event.swift              # 일정 데이터 모델
-│   └── RecurrencePattern.swift  # 반복 패턴 정의
-├── ViewModels/
-│   └── ScheduleViewModel.swift  # 비즈니스 로직
-├── Views/
-│   ├── ContentView.swift        # 메인 화면
-│   ├── WeekView.swift           # 주간 캘린더
-│   ├── AddEventView.swift       # 일정 추가
-│   └── RecommendationView.swift # 추천 화면
-└── Utilities/
-    ├── DateExtensions.swift     # 날짜 유틸리티
-    └── DensityCalculator.swift  # 밀도 계산
+WeekBlocksApp.swift       @main + ModelContainer
+Models.swift              DayOfWeek, TimeBand, RoutineKind, ReviewStatus + helpers
+Routine.swift             @Model — fixed or quota scheduling
+PlanBlock.swift           @Model — a planned time block, optionally reviewed
+ConcretenessChecker.swift Validation rules (title, success criteria, deliverable)
+ContentView.swift         Root layout, metrics, week navigation, sheet routing
+RoutinesView.swift        Routine row + Routine editor sheet
+WeekGridView.swift        DayColumn + BlockChip
+BlockEditorView.swift     Add/edit block sheet with concreteness check
+ReflectionView.swift      Weekly retrospective sheet
 ```
 
-## 🚀 실행 방법
+## Concreteness rules
 
-1. Xcode 15.0 이상 필요
-2. `ScheduleDensityApp.xcodeproj` 열기
-3. 시뮬레이터 또는 실제 기기 선택
-4. ⌘ + R 로 실행
+A block is allowed to save only when **all three** pass:
 
-## 💡 사용 방법
+| Field | Rule |
+|---|---|
+| 활동 (title) | ≥ 3 characters |
+| 성공 기준 (success criteria) | ≥ 10 characters AND no vague tokens |
+| 산출물 (deliverable) | ≥ 5 characters |
 
-### 일정 추가
-1. 상단 `+` 버튼 클릭
-2. 일정 정보 입력
-3. 반복 패턴 선택 (선택사항)
-4. `추가` 버튼 클릭
+Vague tokens currently blocked: `열심히`, `노력`, `대충`, `적당히`, `조금`,
+`많이`, `그냥`, `어느 정도`, and standalone `잘` (followed by space or end).
 
-### 시간대 추천
-1. 상단 💡 버튼 클릭
-2. 새 일정의 소요 시간 설정
-3. `추천 시간 찾기` 클릭
-4. 추천 리스트 확인
+The rules live in one file (`ConcretenessChecker.swift`) so they're easy
+to upgrade. Three planned levels:
 
-### 샘플 데이터 추가
-1. 상단 `⋯` 메뉴 클릭
-2. `샘플 데이터 추가` 선택
-3. 확인
+1. **Heuristic** — current (string length + denylist)
+2. **Pattern** — add regex for measurable patterns (numbers, "...개 완성",
+   "...정리한다", etc.)
+3. **LLM** — Claude API judge ("is this success criterion verifiable in
+   under 2 minutes?")
 
-## 🎨 디자인 특징
+## Data model
 
-- **무지개 시각화**: 일정이 겹칠수록 색이 진해짐
-- **30분 단위**: 세밀한 시간 관리
-- **직관적인 UI**: 한눈에 보는 주간 일정
-- **밀도 분석**: 데이터 기반 추천
+```
+Routine
+├── kind: .fixed | .quota
+├── (fixed) dayMask, startHour, durationHours
+├── (quota) weeklyHours
+└── totalWeeklyHours, scheduleDescription
 
-## 📝 라이선스
+PlanBlock
+├── day, timeBand, durationHours
+├── title, successCriteria, deliverable
+├── weekStartDate (Monday ISO 8601)
+├── concreteVerified (was the check passed at save time?)
+└── reviewStatus, reviewNote, reviewedAt (optional)
+```
 
-MIT License
+Week start = Monday, calculated via ISO 8601 calendar so it survives
+locale changes.
 
-## 👤 개발자
+## What's intentionally missing (yet)
 
-Created by Claude (2025)
+- **Hourly time grid** — current week view is day-columns with band-level
+  precision (아침/오후/저녁/심야). A pixel-mapped hourly grid is the
+  obvious next step but adds enough UI complexity that I left it for v2.
+- **Drag-to-move blocks across days**
+- **Recurring planned blocks** — only routines recur; planned blocks are
+  per-week
+- **iCloud sync** — `ModelConfiguration` is local. Flip to
+  `.automatic` CloudKit when ready.
+- **Notifications** — no reminders fire for upcoming blocks.
+- **Menu bar widget** — would be a great companion: "next block in 23
+  minutes: Combine 정리 노트 1장 + 동작 예제 1개"
 
----
+## Keyboard shortcuts
 
-**참고**: 이 앱은 iOS 17.0 이상에서만 작동합니다 (Swift Data 사용).
+- ⌘K — run concreteness check (in block editor)
+- ⌘Return — save (when valid)
+- Escape — cancel sheet

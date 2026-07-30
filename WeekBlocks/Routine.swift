@@ -1,8 +1,6 @@
 import Foundation
+import SwiftUI
 import SwiftData
-
-// 색상 헬퍼(displayColor / paletteColor / routineColorOptions)는 SwiftUI에 의존하므로
-// Theme.swift(macOS 전용)로 분리했다. 이 파일은 순수 데이터 모델만 담아 iOS 타깃에도 공유 가능하다.
 
 @Model
 final class Routine {
@@ -18,8 +16,6 @@ final class Routine {
 
     // For .quota
     var weeklyHours: Double = 0
-    /// 쿼터 루틴의 하루 횟수(끼니·세션). 0 = 미설정. 회당 시간 계산에 사용.
-    var sessionsPerDay: Int = 0
 
     var sortIndex: Int = 0
     var createdAt: Date = Date()
@@ -37,7 +33,6 @@ final class Routine {
          startHour: Double = 0,
          durationHours: Double = 1,
          weeklyHours: Double = 0,
-         sessionsPerDay: Int = 0,
          sortIndex: Int = 0)
     {
         self.name = name
@@ -48,7 +43,6 @@ final class Routine {
         self.startHour = startHour
         self.durationHours = durationHours
         self.weeklyHours = weeklyHours
-        self.sessionsPerDay = sessionsPerDay
         self.sortIndex = sortIndex
         self.createdAt = Date()
     }
@@ -73,9 +67,6 @@ final class Routine {
         }
     }
 
-    /// 쿼터 루틴의 하루 평균 시간 (주간 합계 ÷ 7).
-    var dailyQuotaHours: Double { weeklyHours / 7 }
-
     var scheduleDescription: String {
         switch kind {
         case .fixed:
@@ -87,11 +78,40 @@ final class Routine {
             let end = formatHour(startHour + durationHours)
             return days.isEmpty ? "요일 미지정" : "\(days) \(start)–\(end)"
         case .quota:
-            var s = String(format: "주 %.1fh · 일 평균 ", weeklyHours) + formatDuration(dailyQuotaHours)
-            if sessionsPerDay > 0 {
-                s += " · 회당 약 " + formatDuration(dailyQuotaHours / Double(sessionsPerDay))
-            }
-            return s
+            return String(format: "주 %.1fh · 시간 유연", weeklyHours)
         }
     }
+
+    var displayColor: Color { paletteColor(colorName) }
 }
+
+/// 팔레트 색상 이름 → SwiftUI Color (Routine·BacklogCategory 공용)
+func paletteColor(_ name: String) -> Color {
+    switch name {
+    case "blue":   return .blue
+    case "indigo": return .indigo
+    case "purple": return .purple
+    case "pink":   return .pink
+    case "red":    return .red
+    case "orange": return .orange
+    case "yellow": return Color(red: 0.85, green: 0.7, blue: 0)
+    case "green":  return .green
+    case "teal":   return .teal
+    case "cyan":   return .cyan
+    default:       return .accentColor
+    }
+}
+
+// Available color options for the picker
+let routineColorOptions: [(name: String, color: Color)] = [
+    ("blue",   .blue),
+    ("indigo", .indigo),
+    ("purple", .purple),
+    ("pink",   .pink),
+    ("red",    .red),
+    ("orange", .orange),
+    ("yellow", Color(red: 0.85, green: 0.7, blue: 0)),
+    ("green",  .green),
+    ("teal",   .teal),
+    ("cyan",   .cyan),
+]

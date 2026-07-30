@@ -100,13 +100,3 @@ func formatHour(_ value: Double) -> String {
     let m = total % 60
     return String(format: "%02d:%02d", h, m)
 }
-
-/// 소요시간(단위 h) → 사람이 읽는 한국어 표기. 예: 2.5 → "2시간 30분", 0.83 → "50분", 3 → "3시간"
-func formatDuration(_ hours: Double) -> String {
-    let total = Int((hours * 60).rounded())
-    let h = total / 60
-    let m = total % 60
-    if h > 0 && m > 0 { return "\(h)시간 \(m)분" }
-    if h > 0 { return "\(h)시간" }
-    return "\(m)분"
-}
