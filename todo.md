@@ -9,7 +9,8 @@ iOS 앱(ScheduleDensity)과 macOS 앱(WeekBlocks)을 하나의 Xcode 프로젝�
 - [x] '의견 보내기' 단추 → 버그 신고로 시작하는 `LeeoFeedbackView`. 메일 보내기 · 확인은 그대로 (리턴 = 확인)
 - [x] 새 문장 5개 23개 언어, 안 쓰는 '곧 App Store 에서 삭제됩니다' 는 카탈로그에서 뺌
 - [x] 1.1.18 릴리즈 노트 24개 언어 (`docs/RELEASE_NOTES.md`), `scripts/predeploy.sh` 통과 (Release 빌드 · 단위 시험)
-- [ ] 사람: DeployBar 로 1.1.18 올리기 (버전 · 빌드 번호는 DeployBar 가 올린다 — 지금 1.1.17(39))
+- [x] DeployBar 로 올림 — 번호는 2026.49.1 (build 40), 2026-12-01. 릴리즈 노트 24개 언어 반영
+- [ ] 사람: 웹에서 팁 상품 3개(`tip.small` · `tip.medium` · `tip.large`)를 제출 초안에 넣고 [심사를 위해 제출] — 첫 인앱 상품은 도구로 못 싣는다
 - [ ] 사람: 앱 창에서 안내 시트 보기 (긴 언어에서 단추 셋이 한 줄에 들어가는지)
 - [ ] 사람: 옛 앱(`com.devkoan`)의 이 기기 데이터가 새 앱에서 정말 그대로 보이는지 — iCloud 를 안 쓰는 사람도 되는지 확인하고 배포
 - [ ] 정할 것: 안내에 App Store 의 '욕망의 무지개'로 가는 단추를 넣을지 (맥판이 스토어에 올라온 뒤)
