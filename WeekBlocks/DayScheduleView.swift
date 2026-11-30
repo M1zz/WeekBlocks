@@ -521,8 +521,10 @@ struct DayScheduleView: View {
         let dug = digging.dug
         let right = Self.pinnedLanes(rightSet.filter { !dug.contains($0.id) },
                                      pins: rightPins(rightSet))
-        let order = Dictionary(uniqueKeysWithValues: segs.sorted { $0.start < $1.start }
-            .enumerated().map { ($1.id, $0) })
+        // 같은 id 의 조각이 둘일 수 있다(같은 일정이 겹쳐 그려질 때) — 앞선 자리를 쓴다.
+        // uniqueKeysWithValues 는 키가 겹치면 앱을 죽인다(1.1.14 가 켜자마자 죽던 자리).
+        let order = Dictionary(segs.sorted { $0.start < $1.start }.enumerated().map { ($1.id, $0) },
+                               uniquingKeysWith: { first, _ in first })
         let conns = connectors(segs, laned: laned, lanes: lanes)
 
         return GeometryReader { geo in
