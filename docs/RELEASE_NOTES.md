@@ -1,5 +1,175 @@
 # 릴리즈 노트
 
+## 1.1.18
+
+### 앱스토어 (한국어, ko)
+
+이 앱은 ‘욕망의 무지개’ 맥 앱으로 넘어갑니다
+쓰던 데이터는 그대로 옮겨 갈 수 있어요
+문제가 생기면 앱에서 의견으로 알려 주세요
+유료로 결제하셨다면 leeo@kakao.com 으로 연락 주세요
+
+### App Store (en, en)
+
+This app is moving to the Rainbow of Desire Mac app
+You can bring your data over just as it is
+If anything goes wrong, send us feedback in the app
+If you paid, please email leeo@kakao.com
+
+### App Store (en-GB, en-GB)
+
+This app is moving to the Rainbow of Desire Mac app
+You can bring your data over just as it is
+If anything goes wrong, send us feedback in the app
+If you paid, please email leeo@kakao.com
+
+### App Store (zh-Hant, zh-Hant)
+
+本 App 將轉移至 Mac 版「欲望彩虹」
+你的資料可以原封不動地帶過去
+若遇到問題，請在 App 內傳送意見告訴我們
+若曾付費，請寄信至 leeo@kakao.com
+
+### App Store (zh-Hans, zh-Hans)
+
+本应用将迁移至 Mac 版“欲望彩虹”
+你的数据可以原样迁移过去
+如遇到问题，请在应用内发送反馈告诉我们
+如曾付费，请发邮件至 leeo@kakao.com
+
+### App Store (ja, ja)
+
+このアプリはMacアプリ「Rainbow of Desire」に移行します
+お使いのデータはそのまま引き継げます
+問題が起きたらアプリ内のフィードバックでお知らせください
+有料でご購入の方は leeo@kakao.com までご連絡ください
+
+### App Store (de, de)
+
+Diese App zieht in die Mac-App „Rainbow of Desire“ um
+Deine Daten kannst du unverändert mitnehmen
+Falls etwas schiefgeht, sende uns Feedback in der App
+Wenn du bezahlt hast, schreib an leeo@kakao.com
+
+### App Store (es, es)
+
+Esta app se traslada a la app para Mac “Rainbow of Desire”
+Puedes llevarte tus datos tal como están
+Si algo falla, envíanos un comentario desde la app
+Si pagaste, escribe a leeo@kakao.com
+
+### App Store (fr, fr)
+
+Cette app devient l’app Mac « Rainbow of Desire »
+Vous y retrouvez vos données telles quelles
+En cas de problème, envoyez-nous un commentaire depuis l’app
+Si vous avez payé, écrivez à leeo@kakao.com
+
+### App Store (it, it)
+
+Questa app passa all’app per Mac “Rainbow of Desire”
+Puoi portare con te i tuoi dati così come sono
+Se qualcosa va storto, inviaci un feedback dall’app
+Se hai pagato, scrivi a leeo@kakao.com
+
+### App Store (pt-BR, pt-BR)
+
+Este app está migrando para o app de Mac “Rainbow of Desire”
+Você pode levar seus dados do jeito que estão
+Se algo der errado, envie um feedback pelo app
+Se você pagou, escreva para leeo@kakao.com
+
+### App Store (ru, ru)
+
+Это приложение переезжает в приложение для Mac «Rainbow of Desire»
+Ваши данные можно перенести как есть
+Если что-то пойдёт не так, отправьте отзыв из приложения
+Если вы платили, напишите на leeo@kakao.com
+
+### App Store (cs, cs)
+
+Tato aplikace se stěhuje do aplikace pro Mac „Rainbow of Desire“
+Svá data si můžete přenést tak, jak jsou
+Pokud se něco pokazí, pošlete nám z aplikace zpětnou vazbu
+Pokud jste platili, napište na leeo@kakao.com
+
+### App Store (da, da)
+
+Denne app flytter til Mac-appen “Rainbow of Desire”
+Du kan tage dine data med, præcis som de er
+Hvis noget går galt, så send os feedback i appen
+Har du betalt, så skriv til leeo@kakao.com
+
+### App Store (el, el)
+
+Αυτή η εφαρμογή μεταφέρεται στην εφαρμογή Mac «Rainbow of Desire»
+Μπορείτε να μεταφέρετε τα δεδομένα σας όπως είναι
+Αν κάτι πάει στραβά, στείλτε μας σχόλια από την εφαρμογή
+Αν πληρώσατε, γράψτε στο leeo@kakao.com
+
+### App Store (fi, fi)
+
+Tämä appi siirtyy Mac-appiin ”Rainbow of Desire”
+Voit siirtää tietosi sellaisinaan
+Jos ilmenee ongelmia, lähetä palautetta apista
+Jos olet maksanut, kirjoita osoitteeseen leeo@kakao.com
+
+### App Store (id, id)
+
+Aplikasi ini pindah ke app Mac “Rainbow of Desire”
+Data Anda bisa dibawa apa adanya
+Jika ada masalah, kirim masukan dari dalam aplikasi
+Jika Anda pernah membayar, kirim email ke leeo@kakao.com
+
+### App Store (nb, nb)
+
+Denne appen flytter til Mac-appen «Rainbow of Desire»
+Du kan ta med deg dataene dine akkurat som de er
+Hvis noe går galt, send oss en tilbakemelding i appen
+Har du betalt, send e-post til leeo@kakao.com
+
+### App Store (nl, nl)
+
+Deze app verhuist naar de Mac-app ‘Rainbow of Desire’
+Je kunt je gegevens ongewijzigd meenemen
+Gaat er iets mis, stuur ons dan feedback vanuit de app
+Heb je betaald, mail dan naar leeo@kakao.com
+
+### App Store (pl, pl)
+
+Ta aplikacja przenosi się do aplikacji na Maca „Rainbow of Desire”
+Swoje dane możesz przenieść bez zmian
+Jeśli coś pójdzie nie tak, wyślij nam opinię z aplikacji
+Jeśli płaciłeś, napisz na leeo@kakao.com
+
+### App Store (sv, sv)
+
+Den här appen flyttar till Mac-appen ”Rainbow of Desire”
+Du kan ta med dig dina data precis som de är
+Om något går fel, skicka feedback till oss i appen
+Har du betalat, mejla leeo@kakao.com
+
+### App Store (th, th)
+
+แอปนี้กำลังย้ายไปเป็นแอป Mac “Rainbow of Desire”
+คุณย้ายข้อมูลที่ใช้อยู่ไปได้ทั้งหมดตามเดิม
+หากมีปัญหา โปรดส่งความคิดเห็นจากในแอป
+หากเคยชำระเงิน โปรดอีเมลถึง leeo@kakao.com
+
+### App Store (tr, tr)
+
+Bu uygulama “Rainbow of Desire” Mac uygulamasına taşınıyor
+Verilerinizi olduğu gibi taşıyabilirsiniz
+Bir sorun çıkarsa uygulamadan geri bildirim gönderin
+Ödeme yaptıysanız leeo@kakao.com adresine yazın
+
+### App Store (vi, vi)
+
+Ứng dụng này sẽ chuyển sang ứng dụng Mac “Rainbow of Desire”
+Bạn có thể chuyển nguyên vẹn dữ liệu của mình sang
+Nếu gặp sự cố, hãy gửi phản hồi ngay trong ứng dụng
+Nếu bạn đã thanh toán, hãy gửi email tới leeo@kakao.com
+
 ## 1.1.17
 
 ### 앱스토어 (한국어, ko)
